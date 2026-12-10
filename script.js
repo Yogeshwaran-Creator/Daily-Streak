@@ -166,6 +166,17 @@ function saveDeletedSessions() {
   }
 }
 
+function reconcileDeletedSessions() {
+  const deletedIds = new Set(deletedSessions.map((session) => session.id));
+  const activeSessions = sessions.filter((session) => !deletedIds.has(session.id));
+  if (activeSessions.length === sessions.length) return;
+
+  sessions = activeSessions;
+  saveSessions();
+}
+
+reconcileDeletedSessions();
+
 function sessionsByDate() {
   return sessions.reduce((totals, session) => {
     totals[session.date] = (totals[session.date] || 0) + session.minutes;
@@ -322,12 +333,8 @@ function renderSessions() {
     deleteButton.className = "delete-session";
     deleteButton.type = "button";
     deleteButton.dataset.sessionId = session.id;
-    const alreadyDeleted = deletedSessions.some((deletedSession) => deletedSession.id === session.id);
-    deleteButton.disabled = alreadyDeleted;
-    deleteButton.setAttribute("aria-label", alreadyDeleted
-      ? `${session.subject || "Study session"} is already in deleted history`
-      : `Delete ${session.subject || "study session"} from history`);
-    deleteButton.textContent = alreadyDeleted ? "In deleted" : "Delete";
+    deleteButton.setAttribute("aria-label", `Delete ${session.subject || "study session"} from history`);
+    deleteButton.textContent = "Delete";
 
     item.append(mark, info, duration, deleteButton);
     elements.sessionList.append(item);
@@ -411,18 +418,27 @@ elements.sessionList.addEventListener("click", (event) => {
   const sessionIndex = sessions.findIndex((session) => session.id === deleteButton.dataset.sessionId);
   if (sessionIndex === -1) return;
 
-  const session = sessions[sessionIndex];
-  if (deletedSessions.some((deletedSession) => deletedSession.id === session.id)) return;
-
+  const [session] = sessions.splice(sessionIndex, 1);
   const deletedSession = { ...session, deletedAt: Date.now() };
   deletedSessions.push(deletedSession);
   if (!saveDeletedSessions()) {
     deletedSessions.pop();
+    sessions.splice(sessionIndex, 0, session);
     render();
     return;
   }
 
-  elements.formMessage.textContent = "A recoverable copy was added; study history remains unchanged.";
+  if (!saveSessions()) {
+    deletedSessions.pop();
+    if (!saveDeletedSessions()) {
+      elements.formMessage.textContent = "The session is still recoverable in Recently deleted, but could not be removed from Study history.";
+    }
+    sessions.splice(sessionIndex, 0, session);
+    render();
+    return;
+  }
+
+  elements.formMessage.textContent = "Study session moved to Recently deleted.";
   elements.formMessage.classList.remove("error");
   render();
 });
@@ -440,7 +456,7 @@ elements.deletedSessionList.addEventListener("click", (event) => {
       return;
     }
 
-    elements.formMessage.textContent = "Recoverable copy permanently deleted; study history is unchanged.";
+    elements.formMessage.textContent = "Study session permanently deleted from Recently deleted.";
     elements.formMessage.classList.remove("error");
     render();
     return;
