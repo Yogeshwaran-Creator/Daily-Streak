@@ -275,7 +275,14 @@ function renderSessions() {
       minutes ? `${minutes} min` : "",
     ].filter(Boolean).join(" ");
 
-    item.append(mark, info, duration);
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete-session";
+    deleteButton.type = "button";
+    deleteButton.dataset.sessionId = session.id;
+    deleteButton.setAttribute("aria-label", `Delete ${session.subject || "study session"} from history`);
+    deleteButton.textContent = "Delete";
+
+    item.append(mark, info, duration, deleteButton);
     elements.sessionList.append(item);
   });
 }
@@ -285,6 +292,25 @@ function render() {
   renderCalendar();
   renderSessions();
 }
+
+elements.sessionList.addEventListener("click", (event) => {
+  const deleteButton = event.target.closest(".delete-session");
+  if (!deleteButton) return;
+
+  const sessionIndex = sessions.findIndex((session) => session.id === deleteButton.dataset.sessionId);
+  if (sessionIndex === -1) return;
+
+  const [deletedSession] = sessions.splice(sessionIndex, 1);
+  if (!saveSessions()) {
+    sessions.splice(sessionIndex, 0, deletedSession);
+    renderSessions();
+    return;
+  }
+
+  elements.formMessage.textContent = "Study session deleted from history.";
+  elements.formMessage.classList.remove("error");
+  render();
+});
 
 function selectedDurationMinutes() {
   const hours = Number(elements.hoursInput.value);
