@@ -385,7 +385,14 @@ function renderDeletedSessions() {
     restoreButton.setAttribute("aria-label", `Restore ${session.subject || "study session"} to history`);
     restoreButton.textContent = "Restore";
 
-    item.append(mark, info, duration, restoreButton);
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "permanent-delete-session";
+    deleteButton.type = "button";
+    deleteButton.dataset.sessionId = session.id;
+    deleteButton.setAttribute("aria-label", `Permanently delete ${session.subject || "study session"} from deleted history`);
+    deleteButton.textContent = "Delete permanently";
+
+    item.append(mark, info, duration, restoreButton, deleteButton);
     elements.deletedSessionList.append(item);
   });
 }
@@ -421,6 +428,24 @@ elements.sessionList.addEventListener("click", (event) => {
 });
 
 elements.deletedSessionList.addEventListener("click", (event) => {
+  const deleteButton = event.target.closest(".permanent-delete-session");
+  if (deleteButton) {
+    const deletedIndex = deletedSessions.findIndex((session) => session.id === deleteButton.dataset.sessionId);
+    if (deletedIndex === -1) return;
+
+    const [deletedSession] = deletedSessions.splice(deletedIndex, 1);
+    if (!saveDeletedSessions()) {
+      deletedSessions.splice(deletedIndex, 0, deletedSession);
+      render();
+      return;
+    }
+
+    elements.formMessage.textContent = "Recoverable copy permanently deleted; study history is unchanged.";
+    elements.formMessage.classList.remove("error");
+    render();
+    return;
+  }
+
   const restoreButton = event.target.closest(".restore-session");
   if (!restoreButton) return;
 

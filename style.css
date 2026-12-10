@@ -198,6 +198,9 @@ h1 { margin-bottom: 8px; font: 700 31px "Manrope", sans-serif; letter-spacing: -
 .restore-session { flex: 0 0 auto; padding: 6px 8px; color: var(--green); background: var(--green-soft); border: 1px solid transparent; border-radius: 7px; font-size: 9px; font-weight: 600; }
 .restore-session:hover { background: var(--surface-hover); border-color: var(--line); }
 .restore-session:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.permanent-delete-session { flex: 0 0 auto; padding: 6px 8px; color: #a45b54; background: transparent; border: 1px solid var(--line); border-radius: 7px; font-size: 9px; font-weight: 600; }
+.permanent-delete-session:hover { background: var(--surface-hover); border-color: #d7aaa5; }
+.permanent-delete-session:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .empty-sessions { padding: 13px 0 7px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 
 .footer { display: flex; justify-content: center; align-items: center; gap: 7px; padding: 24px 0 26px; color: var(--faint); font-size: 10px; }
