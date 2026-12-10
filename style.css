@@ -180,6 +180,7 @@ h1 { margin-bottom: 8px; font: 700 31px "Manrope", sans-serif; letter-spacing: -
 .form-message.error { color: #a45b54; }
 
 .history-panel { margin-top: 19px; padding: 20px 22px 15px; }
+.deleted-panel { margin-top: 12px; }
 .sessions-heading { margin-bottom: 9px; }
 .history-note { margin: 0 0 12px; color: var(--muted); font-size: 10px; }
 .session-count { display: grid; place-items: center; width: 24px; height: 24px; color: var(--green); background: var(--green-soft); border-radius: 50%; font-size: 10px; font-weight: 700; }
@@ -193,6 +194,10 @@ h1 { margin-bottom: 8px; font: 700 31px "Manrope", sans-serif; letter-spacing: -
 .delete-session { flex: 0 0 auto; padding: 6px 8px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 7px; font-size: 9px; font-weight: 600; }
 .delete-session:hover { color: #a45b54; background: var(--surface-hover); border-color: #d7aaa5; }
 .delete-session:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.delete-session:disabled { cursor: default; opacity: .6; }
+.restore-session { flex: 0 0 auto; padding: 6px 8px; color: var(--green); background: var(--green-soft); border: 1px solid transparent; border-radius: 7px; font-size: 9px; font-weight: 600; }
+.restore-session:hover { background: var(--surface-hover); border-color: var(--line); }
+.restore-session:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .empty-sessions { padding: 13px 0 7px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 
 .footer { display: flex; justify-content: center; align-items: center; gap: 7px; padding: 24px 0 26px; color: var(--faint); font-size: 10px; }

@@ -1,4 +1,5 @@
 const STORAGE_KEY = "daylight-study-sessions";
+const DELETED_STORAGE_KEY = "daylight-deleted-study-sessions";
 const THEME_STORAGE_KEY = "daylight-theme";
 const DAILY_GOAL_MINUTES = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,6 +27,8 @@ const elements = {
   formMessage: document.getElementById("form-message"),
   sessionList: document.getElementById("session-list"),
   sessionCount: document.getElementById("session-count"),
+  deletedSessionList: document.getElementById("deleted-session-list"),
+  deletedSessionCount: document.getElementById("deleted-session-count"),
   calendarGrid: document.getElementById("calendar-grid"),
   monthLabel: document.getElementById("month-label"),
   previousMonth: document.getElementById("prev-month"),
@@ -101,7 +104,35 @@ function readSessions() {
   }
 }
 
+function readDeletedSessions() {
+  try {
+    const stored = localStorage.getItem(DELETED_STORAGE_KEY);
+    if (!stored) return [];
+
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) throw new Error("Stored deleted study data is not a list.");
+
+    return parsed.filter((session) =>
+      session &&
+      typeof session.id === "string" &&
+      typeof session.date === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(session.date) &&
+      Number.isInteger(session.minutes) &&
+      session.minutes > 0 &&
+      typeof session.subject === "string" &&
+      Number.isFinite(session.createdAt) &&
+      Number.isFinite(session.deletedAt)
+    );
+  } catch (error) {
+    console.error("Could not read deleted study sessions.", error);
+    elements.formMessage.textContent = "Deleted sessions couldn't be loaded.";
+    elements.formMessage.classList.add("error");
+    return [];
+  }
+}
+
 let sessions = readSessions();
+let deletedSessions = readDeletedSessions();
 const today = new Date();
 let displayedMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 let timerState = "idle";
@@ -118,6 +149,18 @@ function saveSessions() {
   } catch (error) {
     console.error("Could not save study sessions.", error);
     elements.formMessage.textContent = "Your browser couldn't save this session. Check available storage and try again.";
+    elements.formMessage.classList.add("error");
+    return false;
+  }
+}
+
+function saveDeletedSessions() {
+  try {
+    localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(deletedSessions));
+    return true;
+  } catch (error) {
+    console.error("Could not save deleted study sessions.", error);
+    elements.formMessage.textContent = "Your browser couldn't update deleted history. Check available storage and try again.";
     elements.formMessage.classList.add("error");
     return false;
   }
@@ -279,11 +322,71 @@ function renderSessions() {
     deleteButton.className = "delete-session";
     deleteButton.type = "button";
     deleteButton.dataset.sessionId = session.id;
-    deleteButton.setAttribute("aria-label", `Delete ${session.subject || "study session"} from history`);
-    deleteButton.textContent = "Delete";
+    const alreadyDeleted = deletedSessions.some((deletedSession) => deletedSession.id === session.id);
+    deleteButton.disabled = alreadyDeleted;
+    deleteButton.setAttribute("aria-label", alreadyDeleted
+      ? `${session.subject || "Study session"} is already in deleted history`
+      : `Delete ${session.subject || "study session"} from history`);
+    deleteButton.textContent = alreadyDeleted ? "In deleted" : "Delete";
 
     item.append(mark, info, duration, deleteButton);
     elements.sessionList.append(item);
+  });
+}
+
+function renderDeletedSessions() {
+  const savedSessions = [...deletedSessions].sort((a, b) => b.deletedAt - a.deletedAt);
+
+  elements.deletedSessionCount.textContent = String(savedSessions.length);
+  elements.deletedSessionList.replaceChildren();
+  if (!savedSessions.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-sessions";
+    empty.textContent = "Deleted study sessions will appear here so you can restore them.";
+    elements.deletedSessionList.append(empty);
+    return;
+  }
+
+  savedSessions.forEach((session) => {
+    const item = document.createElement("li");
+    item.className = "session-item";
+
+    const mark = document.createElement("span");
+    mark.className = "session-mark";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = "↶";
+
+    const info = document.createElement("div");
+    info.className = "session-info";
+    const subject = document.createElement("div");
+    subject.className = "session-subject";
+    subject.textContent = session.subject || "Study session";
+    const meta = document.createElement("div");
+    meta.className = "session-meta";
+    meta.textContent = `Deleted ${new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(session.deletedAt))}`;
+    info.append(subject, meta);
+
+    const duration = document.createElement("span");
+    duration.className = "session-minutes";
+    const hours = Math.floor(session.minutes / 60);
+    const minutes = session.minutes % 60;
+    duration.textContent = [
+      hours ? `${hours} hr${hours === 1 ? "" : "s"}` : "",
+      minutes ? `${minutes} min` : "",
+    ].filter(Boolean).join(" ");
+
+    const restoreButton = document.createElement("button");
+    restoreButton.className = "restore-session";
+    restoreButton.type = "button";
+    restoreButton.dataset.sessionId = session.id;
+    restoreButton.setAttribute("aria-label", `Restore ${session.subject || "study session"} to history`);
+    restoreButton.textContent = "Restore";
+
+    item.append(mark, info, duration, restoreButton);
+    elements.deletedSessionList.append(item);
   });
 }
 
@@ -291,6 +394,7 @@ function render() {
   renderStats();
   renderCalendar();
   renderSessions();
+  renderDeletedSessions();
 }
 
 elements.sessionList.addEventListener("click", (event) => {
@@ -300,14 +404,64 @@ elements.sessionList.addEventListener("click", (event) => {
   const sessionIndex = sessions.findIndex((session) => session.id === deleteButton.dataset.sessionId);
   if (sessionIndex === -1) return;
 
-  const [deletedSession] = sessions.splice(sessionIndex, 1);
-  if (!saveSessions()) {
-    sessions.splice(sessionIndex, 0, deletedSession);
-    renderSessions();
+  const session = sessions[sessionIndex];
+  if (deletedSessions.some((deletedSession) => deletedSession.id === session.id)) return;
+
+  const deletedSession = { ...session, deletedAt: Date.now() };
+  deletedSessions.push(deletedSession);
+  if (!saveDeletedSessions()) {
+    deletedSessions.pop();
+    render();
     return;
   }
 
-  elements.formMessage.textContent = "Study session deleted from history.";
+  elements.formMessage.textContent = "A recoverable copy was added; study history remains unchanged.";
+  elements.formMessage.classList.remove("error");
+  render();
+});
+
+elements.deletedSessionList.addEventListener("click", (event) => {
+  const restoreButton = event.target.closest(".restore-session");
+  if (!restoreButton) return;
+
+  const deletedIndex = deletedSessions.findIndex((session) => session.id === restoreButton.dataset.sessionId);
+  if (deletedIndex === -1) return;
+
+  const [deletedSession] = deletedSessions.splice(deletedIndex, 1);
+  if (sessions.some((session) => session.id === deletedSession.id)) {
+    if (!saveDeletedSessions()) {
+      deletedSessions.splice(deletedIndex, 0, deletedSession);
+      render();
+      return;
+    }
+
+    elements.formMessage.textContent = "Recoverable copy removed; study history is unchanged.";
+    elements.formMessage.classList.remove("error");
+    render();
+    return;
+  }
+
+  const session = { ...deletedSession };
+  delete session.deletedAt;
+  sessions.push(session);
+  if (!saveSessions()) {
+    sessions.pop();
+    deletedSessions.splice(deletedIndex, 0, deletedSession);
+    render();
+    return;
+  }
+
+  if (!saveDeletedSessions()) {
+    sessions.pop();
+    if (!saveSessions()) {
+      elements.formMessage.textContent = "The session was restored, but could not be removed from deleted history.";
+    }
+    deletedSessions.splice(deletedIndex, 0, deletedSession);
+    render();
+    return;
+  }
+
+  elements.formMessage.textContent = "Study session restored to history.";
   elements.formMessage.classList.remove("error");
   render();
 });
